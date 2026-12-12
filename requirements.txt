@@ -1,0 +1,7 @@
+﻿google-genai>=2.4
+fastapi
+uvicorn
+httpx
+pydantic>=2
+pyyaml
+playwright        # then: python -m playwright install chromium

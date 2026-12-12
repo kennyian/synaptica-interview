@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trial Matcher</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --muted:#5b6470; --line:#e2e5ea; --accent:#2457c5;
+          --ok:#1a7f45; --warn:#a15c00; --bad:#b42318; --me:#e8effc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1e24; --ink:#e6e9ee; --muted:#9aa3ae;
+          --line:#2b313a; --accent:#7aa2ff; --ok:#4cc38a; --warn:#f0a43a; --bad:#ff7a6e; --me:#1f2a3d; } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); display:flex; gap:16px; align-items:center }
+  header h1 { font-size:17px; margin:0 }
+  nav button { border:0; background:none; color:var(--muted); font:inherit; padding:6px 10px; border-radius:6px; cursor:pointer }
+  nav button.on { background:var(--me); color:var(--accent); font-weight:600 }
+  main { max-width:900px; margin:0 auto; padding:20px 16px 200px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:10px 0 }
+  .msg { padding:10px 14px; border-radius:10px; margin:8px 0; max-width:85%; white-space:pre-wrap }
+  .me { background:var(--me); margin-left:auto }
+  .bot { background:var(--card); border:1px solid var(--line) }
+  .muted { color:var(--muted); font-size:13px }
+  .pill { display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:99px; border:1px solid currentColor }
+  .likely_eligible { color:var(--ok) } .possibly_eligible { color:var(--warn) }
+  h3 { margin:4px 0 6px; font-size:15px }
+  details { margin-top:6px } summary { cursor:pointer; color:var(--accent); font-size:13px }
+  ul { margin:6px 0; padding-left:20px } li { margin:3px 0 }
+  .bar { position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--line); padding:12px 16px }
+  .bar form { max-width:900px; margin:0 auto; display:flex; gap:8px; flex-wrap:wrap }
+  textarea, input { flex:1; min-width:0; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:9px 11px }
+  textarea { resize:vertical; min-height:44px }
+  button.primary { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer }
+  button.ghost { background:none; color:var(--accent); border:1px solid var(--line); border-radius:8px; padding:6px 12px; font:inherit; cursor:pointer }
+  button:disabled { opacity:.5; cursor:wait }
+  label.chk { display:flex; gap:6px; align-items:center; font-size:13px; color:var(--muted) }
+  .grid { display:grid; gap:10px; grid-template-columns:1fr 1fr } @media (max-width:600px){ .grid{ grid-template-columns:1fr } }
+  .grid label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted) }
+  .shot { max-width:320px; width:100%; border:1px solid var(--line); border-radius:10px }
+  .status-ok { color:var(--ok); font-weight:600 } .status-bad { color:var(--bad); font-weight:600 }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:s 1s linear infinite; vertical-align:-1px }
+  @keyframes s { to { transform:rotate(360deg) } }
+  #focus { max-width:900px; margin:0 auto 8px }
+  .chip { display:flex; gap:8px; align-items:center; justify-content:space-between; background:var(--me); border-radius:8px; padding:6px 10px; font-size:13px }
+  .chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .chip .x { border:0; background:none; color:var(--accent); font:inherit; cursor:pointer; white-space:nowrap }
+  .suggest-wrap { position:relative; margin-top:6px }
+  .suggest { display:flex; gap:6px; overflow-x:auto; scroll-behavior:smooth; scrollbar-width:none }
+  .suggest::-webkit-scrollbar { display:none }
+  .suggest button { white-space:nowrap; font-size:13px; padding:4px 10px; flex:none }
+  /* Arrows sit on a fade from the bar's background, so the chips slide under them instead of being cut off. */
+  .nav-arrow { position:absolute; top:0; bottom:0; width:52px; border:0; padding:0; cursor:pointer; color:var(--accent);
+               font-size:20px; line-height:1; display:flex; align-items:center; transition:opacity .15s }
+  .nav-arrow.left { left:0; justify-content:flex-start; background:linear-gradient(to right, var(--card) 45%, transparent) }
+  .nav-arrow.right { right:0; justify-content:flex-end; background:linear-gradient(to left, var(--card) 45%, transparent) }
+  .nav-arrow span { width:26px; height:26px; border-radius:50%; display:grid; place-items:center }
+  .nav-arrow:hover span { background:var(--me) }
+  .nav-arrow.off { opacity:0; pointer-events:none }
+  .about { font-size:12px; font-weight:600; color:var(--accent); margin-bottom:4px }
+  .hidden { display:none !important }
+</style>
+</head>
+<body>
+<header>
+  <h1>Clinical trial matcher</h1>
+  <nav><button id="tabMatch" class="on">Find trials</button><button id="tabApply">Sign-up agent</button></nav>
+  <button class="ghost" id="newChat" style="margin-left:auto">New patient</button>
+</header>
+
+<main id="matchView">
+  <div class="msg bot">Describe the patient in plain language: condition, age, sex, where they live, treatments so far.
+I'll ask if something important is missing.
+Then ask about any trial: click "Ask about this trial" on a result, or mention its ID (e.g. NCT00196742).</div>
+  <div id="chat"></div>
+</main>
+
+<main id="applyView" class="hidden">
+  <div class="card">
+    <p class="muted" style="margin-top:0">Opens the trial's UCSF page in a server-side browser, clicks "I'm interested",
+      fills the form and stops at "Are you human?". It never submits. Use made-up details: this is a real study team's form.</p>
+    <form id="applyForm" class="grid">
+      <label>Trial ID<input name="trial_id" value="NCT00196742" pattern="NCT\d{8}" required></label>
+      <label>Name<input name="name" value="Test Patient" required></label>
+      <label>Email<input name="email" value="test.patient@example.com" required></label>
+      <label>Phone<input name="phone" value="555-010-0199" required></label>
+      <div><button class="primary" id="applyBtn">Run agent</button></div>
+    </form>
+  </div>
+  <div id="applyOut"></div>
+</main>
+
+<div class="bar" id="matchBar">
+  <div id="focus" class="hidden">
+    <div class="chip"><span>Asking about <b id="focusId"></b> <span class="muted" id="focusTitle"></span></span>
+      <button type="button" class="x" id="focusClear" title="Back to searching for trials">× back to search</button></div>
+    <div class="suggest-wrap">
+      <div id="suggest" class="suggest"></div>
+      <button type="button" class="nav-arrow left off" id="sugLeft" aria-label="Previous suggestions"><span>‹</span></button>
+      <button type="button" class="nav-arrow right off" id="sugRight" aria-label="More suggestions"><span>›</span></button>
+    </div>
+  </div>
+  <form id="matchForm">
+    <textarea id="desc" rows="2" placeholder="e.g. 52 year old woman in Boston with Fabry disease, on enzyme replacement therapy" required></textarea>
+    <div style="display:flex; flex-direction:column; gap:6px">
+      <button class="primary" id="sendBtn">Send</button>
+      <label class="chk"><input type="checkbox" id="skipQ"> search anyway</label>
+    </div>
+  </form>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let sessionId = null;
+
+function tab(which) {
+  for (const [name, els] of Object.entries({match:["#matchView","#matchBar","#newChat"], apply:["#applyView"]}))
+    els.forEach(s => $(s).classList.toggle("hidden", name !== which));
+  for (const [name, b] of [["match","#tabMatch"],["apply","#tabApply"]]) $(b).classList.toggle("on", name === which);
+}
+$("#tabMatch").onclick = () => tab("match");
+$("#tabApply").onclick = () => tab("apply");
+$("#newChat").onclick = () => { sessionId = null; trialChats = {}; setFocus(null); $("#chat").innerHTML = ""; $("#desc").focus(); };
+
+function bubble(html, cls) {
+  const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = html;
+  $("#chat").appendChild(d); d.scrollIntoView({behavior:"smooth", block:"end"}); return d;
+}
+
+function meta(m) {
+  if (!m) return "";
+  const t = m.response_time_ms ? (m.response_time_ms/1000).toFixed(1) + " s" : "";
+  const cost = m.cost_usd == null ? "cost n/a" : "$" + m.cost_usd.toFixed(m.cost_usd < 0.01 ? 5 : 4);
+  return `<div class="muted" title="${esc(m.cost_note || "")}">${esc((m.served_by || []).join(", ") || m.model)} · ${m.llm_calls} LLM calls · ` +
+         `${m.input_tokens + m.output_tokens} tokens · ${cost} · ${t}` +
+         (m.trials_found != null ? ` · ${m.trials_found} trials found, ${m.trials_judged} judged` : "") + `</div>`;
+}
+
+function crit(list) {
+  return "<ul>" + list.map(c => `<li><b>${esc(c.criterion)}</b><br><span class="muted">${esc(c.explanation)}</span></li>`).join("") + "</ul>";
+}
+
+function resultCard(r) {
+  const label = {likely_eligible:"Likely eligible", possibly_eligible:"Possibly eligible"}[r.verdict] || r.verdict;
+  const where = r.locations?.length ? r.locations.slice(0,3).map(esc).join("<br>") : "No open sites listed";
+  return `<div class="card">
+    <span class="pill ${esc(r.verdict)}">${esc(label)}</span>
+    ${r.near_patient ? '<span class="pill" style="color:var(--accent)">Near patient</span>' : ""}
+    <h3><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.nct_id)}</a> · ${esc(r.title)}</h3>
+    <div>${esc(r.why_matched)}</div>
+    <div class="muted" style="margin-top:4px">${[r.study_type, ...(r.phases||[])].filter(Boolean).map(esc).join(" · ")}
+      · ages ${esc(r.trial_eligibility.minimum_age || "any")}–${esc(r.trial_eligibility.maximum_age || "any")} · sex ${esc(r.trial_eligibility.sex || "all")}</div>
+    <details><summary>Meets ${r.met_criteria.length} criteria</summary>${crit(r.met_criteria)}</details>
+    ${r.unknown_criteria.length ? `<details><summary>${r.unknown_criteria.length} to confirm with the study team</summary>${crit(r.unknown_criteria)}</details>` : ""}
+    <details><summary>Locations</summary><div class="muted" style="margin-top:4px">${where}</div></details>
+    <div style="margin-top:10px">
+      <button class="ghost" onclick="setFocus('${esc(r.nct_id)}')">Ask about this trial</button></div>
+  </div>`;
+}
+
+// ---- Asking about one trial, inside the same chat ----
+// While a trial is in focus, messages go to /trials/{id}/chat (with the patient from this conversation);
+// "× back to search" returns to /match. Each trial keeps its own chat_id, so switching back keeps context.
+let focusTrial = null, trialChats = {}, titles = {};
+const SUGGEST = ["What is this study testing?", "What happens during the study, and how long does it last?",
+                 "Could the patient qualify?", "Is there a placebo?", "Where are the sites and who do I contact?"];
+
+window.setFocus = id => {
+  focusTrial = id;
+  $("#focus").classList.toggle("hidden", !id);
+  $("#skipQ").closest("label").classList.toggle("hidden", !!id);
+  $("#desc").placeholder = id ? `Ask anything about ${id}…` : "e.g. 52 year old woman in Boston with Fabry disease, on enzyme replacement therapy";
+  $("#sendBtn").textContent = id ? "Ask" : "Send";
+  if (!id) return;
+  $("#focusId").textContent = id; $("#focusTitle").textContent = titles[id] ? "· " + titles[id] : "";
+  $("#suggest").innerHTML = SUGGEST.filter(q => sessionId || !q.includes("patient"))
+    .map(q => `<button class="ghost" type="button">${esc(q)}</button>`).join("");
+  $("#suggest").querySelectorAll("button").forEach(b => b.onclick = () => { $("#desc").value = b.textContent; $("#matchForm").requestSubmit(); });
+  $("#suggest").scrollLeft = 0;
+  updateArrows();
+  $("#desc").focus();
+};
+
+// Suggestion carousel: arrows appear only when there's more to scroll to on that side.
+function updateArrows() {
+  const s = $("#suggest"), max = s.scrollWidth - s.clientWidth;
+  $("#sugLeft").classList.toggle("off", s.scrollLeft <= 2);
+  $("#sugRight").classList.toggle("off", s.scrollLeft >= max - 2);
+}
+const pageBy = dir => { const s = $("#suggest"); s.scrollBy({left: dir * s.clientWidth * 0.7}); };
+$("#sugLeft").onclick = () => pageBy(-1);
+$("#sugRight").onclick = () => pageBy(1);
+$("#suggest").addEventListener("scroll", updateArrows, {passive:true});
+window.addEventListener("resize", updateArrows);
+$("#focusClear").onclick = () => setFocus(null);
+
+async function askTrial(id, q) {
+  const wait = bubble('<span class="spin"></span> Reading the trial record…', "bot");
+  try {
+    const res = await fetch(`/trials/${encodeURIComponent(id)}/chat`, {method:"POST", headers:{"content-type":"application/json"},
+      body: JSON.stringify({question:q, chat_id:trialChats[id] || null, match_session_id:sessionId})});
+    const d = await res.json(); wait.remove();
+    if (!res.ok) {
+      if (res.status === 404 && String(d.detail).includes("session")) sessionId = null;   // server restarted
+      if (res.status === 404 && String(d.detail).includes("chat_id")) delete trialChats[id];
+      bubble("Error: " + esc(typeof d.detail === "string" ? d.detail : JSON.stringify(d.detail)), "bot"); return;
+    }
+    trialChats[id] = d.chat_id;
+    if (d.title && !titles[id]) { titles[id] = d.title; if (focusTrial === id) $("#focusTitle").textContent = "· " + d.title; }
+    const src = d.cited_sections.length ? `<div class="muted">From the record: ${d.cited_sections.map(esc).join(", ")}</div>` : "";
+    const note = d.answered_from_record ? "" : `<div class="muted">The trial record doesn't fully answer this. Ask the study team.</div>`;
+    bubble(`<div class="about">About <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(id)}</a>` +
+           (d.used_patient_context ? " · considering this patient" : "") + `</div>` + esc(d.answer) + src + note + meta(d.meta), "bot");
+  } catch (err) { wait.remove(); bubble("Request failed: " + esc(err.message), "bot"); }
+}
+
+$("#desc").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#matchForm").requestSubmit(); } });
+
+$("#matchForm").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("#desc").value.trim(); if (!text) return;
+  bubble(esc(text), "me"); $("#desc").value = "";
+  $("#sendBtn").disabled = true;
+  // Mentioning a trial ID switches the conversation to that trial.
+  const mentioned = text.toUpperCase().match(/NCT\d{8}/)?.[0];
+  if (mentioned && mentioned !== focusTrial) setFocus(mentioned);
+  if (focusTrial) {
+    try { await askTrial(focusTrial, text); } finally { $("#sendBtn").disabled = false; $("#desc").focus(); }
+    return;
+  }
+  const wait = bubble('<span class="spin"></span> Searching ClinicalTrials.gov and checking eligibility…', "bot");
+  try {
+    const res = await fetch("/match", {method:"POST", headers:{"content-type":"application/json"},
+      body: JSON.stringify({description:text, session_id:sessionId, skip_questions:$("#skipQ").checked})});
+    const d = await res.json();
+    wait.remove();
+    if (!res.ok) { if (res.status === 404) sessionId = null; bubble("Error: " + esc(d.detail ? JSON.stringify(d.detail) : res.status), "bot"); return; }
+    sessionId = d.session_id;
+    const p = d.profile || {};
+    const facts = [p.condition, p.age_years != null && p.age_years + " y", p.sex, p.location].filter(Boolean).map(esc).join(" · ");
+    let html = facts ? `<div class="muted">Understood: ${facts}</div>` : "";
+    if (d.status === "needs_info") {
+      html += "I need a bit more before searching:<ul>" + d.questions.map(q => `<li>${esc(q)}</li>`).join("") + "</ul>" +
+              `<span class="muted">Just reply below, or tick "search anyway".</span>`;
+      bubble(html + meta(d.meta), "bot");
+    } else {
+      html += d.results.length ? `<b>${d.results.length} trial${d.results.length > 1 ? "s" : ""} the patient may qualify for</b>` : "No matching recruiting trials found.";
+      if (d.questions?.length) html += `<div class="muted">To sharpen results: ${d.questions.map(esc).join(" ")}</div>`;
+      bubble(html + meta(d.meta), "bot");
+      d.results.forEach(r => titles[r.nct_id] = r.title);
+      const box = document.createElement("div"); box.innerHTML = d.results.map(resultCard).join("");
+      $("#chat").appendChild(box);
+      if (d.excluded?.length) {
+        const x = document.createElement("details"); x.className = "card";
+        x.innerHTML = `<summary>${d.excluded.length} trials ruled out</summary><ul>` +
+          d.excluded.map(e => `<li><b>${esc(e.nct_id)}</b>: <span class="muted">${esc(e.reason)}</span></li>`).join("") + "</ul>";
+        $("#chat").appendChild(x);
+      }
+    }
+  } catch (err) { wait.remove(); bubble("Request failed: " + esc(err.message), "bot"); }
+  finally { $("#sendBtn").disabled = false; $("#desc").focus(); }
+};
+
+$("#applyForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, out = $("#applyOut");
+  $("#applyBtn").disabled = true;
+  out.innerHTML = '<div class="card"><span class="spin"></span> Agent is opening the trial page and filling the form…</div>';
+  try {
+    const res = await fetch("/apply", {method:"POST", headers:{"content-type":"application/json"},
+      body: JSON.stringify({trial_id:f.trial_id.value.trim(), patient:{name:f.name.value, email:f.email.value, phone:f.phone.value}})});
+    const d = await res.json();
+    if (!res.ok) { out.innerHTML = `<div class="card status-bad">Error: ${esc(JSON.stringify(d.detail || d))}</div>`; return; }
+    const ok = d.status !== "failed";
+    out.innerHTML = `<div class="card">
+      <div class="${ok ? "status-ok" : "status-bad"}">${esc(d.status)}</div>
+      <div class="muted">${esc(d.reason)}</div>
+      ${d.screenshot_png_base64 ? `<p><img class="shot" alt="Filled form" src="data:image/png;base64,${d.screenshot_png_base64}"></p>` : ""}
+      <h3>Steps</h3><ol>${d.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+      <details><summary>Safety: submitted = ${d.safety.submitted}, ${d.safety.blocked_requests.length} outgoing requests blocked</summary>
+        <ul>${d.safety.blocked_requests.map(r => `<li class="muted">${esc(r)}</li>`).join("")}</ul></details>
+      ${meta(d.meta)}</div>`;
+  } catch (err) { out.innerHTML = `<div class="card status-bad">Request failed: ${esc(err.message)}</div>`; }
+  finally { $("#applyBtn").disabled = false; }
+};
+</script>
+</body>
+</html>

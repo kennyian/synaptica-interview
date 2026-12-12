@@ -1,0 +1,64 @@
+# Each case: one or more patient turns + expectations on the final response.
+# Expectations are properties that stay true as live trial data changes - no hard-coded NCT IDs.
+#
+# expect:
+#   status: ok | needs_info
+#   profile: {age_years, sex, condition_contains, location_contains}
+#   min_results / max_results: bounds on len(results)
+#   all_results: checks applied to every returned trial
+#     - valid_nct_id, has_reason, has_unknown_field, age_in_range, sex_compatible
+#   questions_mention: substrings that must appear in clarifying questions (any-of, case-insensitive)
+
+- name: fabry_woman_boston
+  turns: ["A 34-year-old woman with Fabry disease in Boston who has been on enzyme replacement therapy for two years."]
+  expect:
+    status: ok
+    profile: {age_years: 34, sex: female, condition_contains: fabry, location_contains: boston}
+    min_results: 1
+    all_results: [valid_nct_id, has_reason, has_unknown_field, age_in_range, sex_compatible]
+
+- name: dmd_ambulatory_boy
+  turns: ["A 10-year-old boy with Duchenne muscular dystrophy who can still walk."]
+  expect:
+    status: ok
+    profile: {age_years: 10, sex: male, condition_contains: duchenne}
+    min_results: 1
+    all_results: [valid_nct_id, has_reason, age_in_range, sex_compatible]
+
+- name: psoriasis_man_chicago
+  turns: ["A 58-year-old man with plaque psoriasis in Chicago who has tried one biologic."]
+  expect:
+    status: ok
+    profile: {age_years: 58, sex: male, condition_contains: psoriasis, location_contains: chicago}
+    min_results: 1
+    all_results: [valid_nct_id, has_reason, has_unknown_field, age_in_range, sex_compatible]
+
+- name: male_breast_cancer_no_female_only_trials
+  turns: ["A 61-year-old man with HER2-positive breast cancer in New York."]
+  expect:
+    status: ok
+    profile: {age_years: 61, sex: male, condition_contains: breast}
+    all_results: [valid_nct_id, sex_compatible, age_in_range]
+
+- name: missing_age_and_sex_asks
+  turns: ["My mom has lupus."]
+  expect:
+    status: needs_info
+    max_results: 0
+    questions_mention: [age, old]
+
+- name: no_condition_asks
+  turns: ["hello, can you help me?"]
+  expect:
+    status: needs_info
+    max_results: 0
+
+- name: conversation_fills_missing_facts
+  turns:
+    - "I have Crohn's disease."
+    - "I'm a 40 year old man living in Denver."
+  expect:
+    status: ok
+    profile: {age_years: 40, sex: male, condition_contains: crohn, location_contains: denver}
+    min_results: 1
+    all_results: [valid_nct_id, has_reason, age_in_range, sex_compatible]
